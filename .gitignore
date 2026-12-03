@@ -1,0 +1,10 @@
+Debug/
+Release/
+.metadata/
+
+*.doj
+*.dxe
+*.map
+*.o
+*.d
+*.log
