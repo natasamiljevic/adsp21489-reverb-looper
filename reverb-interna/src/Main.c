@@ -14,10 +14,76 @@
 
 #include "ADDS_21479_EzKit.h"
 #include "reverb.h"
+#include <cycle_count.h>
+#include <stdio.h>
 
+#define TEST_SAMPLES 48000
+#define TEST_CONFIGS 5
 
 volatile float * DelayLine;
 volatile int Index  = 0;
+
+/* Variables for cycle measurement */
+volatile float test_output = 0.0f;
+
+volatile unsigned long total_cycles[TEST_CONFIGS];
+volatile float cycles_per_sample[TEST_CONFIGS];
+
+static const int comb_counts[TEST_CONFIGS] = {
+    1, 2, 4, 8, 12
+};
+
+/* Measure reverb processing cycles */
+void measure_reverb_scaling(void)
+{
+    cycle_t start_count;
+    cycle_t final_count;
+
+    int i, j;
+    float input = 0.1f;
+
+    printf("\nINTERNAL RAM - REVERB MEASUREMENTS\n");
+    printf("Test samples: %d\n", TEST_SAMPLES);
+
+    for (i = 0; i < TEST_CONFIGS; i++)
+    {
+        /* Prepare reverb for measurement */
+        reverb_reset();
+        reverb_set_comb_count(comb_counts[i]);
+
+        /* Start cycle measurement */
+        START_CYCLE_COUNT(start_count);
+
+        for (j = 0; j < TEST_SAMPLES; j++)
+        {
+            test_output = reverb_process(input);
+        }
+
+        /* Stop cycle measurement */
+        STOP_CYCLE_COUNT(final_count, start_count);
+
+        /* Store measurement results */
+        total_cycles[i] = (unsigned long)final_count;
+
+        cycles_per_sample[i] =
+            (float)final_count / (float)TEST_SAMPLES;
+
+        /* Print measurement results */
+        printf("\nComb filters = %d\n", comb_counts[i]);
+
+        PRINT_CYCLES("Total cycles: ", final_count);
+
+        printf("Cycles per sample: %.2f\n",
+               cycles_per_sample[i]);
+    }
+
+    /* Restore normal reverb configuration */
+    reverb_reset();
+    reverb_set_comb_count(ACTIVE_COMBS);
+
+    printf("\nMeasurements completed.\n");
+    printf("Audio processing starts.\n");
+}
 
 void	main()
 {
@@ -29,8 +95,8 @@ void	main()
 	/* Initialize SHARC PLL*/
 	initPLL();
 
-	reverb_reset();
-	reverb_set_comb_count(ACTIVE_COMBS);
+    /* Measure reverb cycles */
+    measure_reverb_scaling();
 
 	/* Initialize DDR2 SDRAM controller to access memory */
 	//initExternalMemory();
